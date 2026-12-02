@@ -1,0 +1,1 @@
+{"$message_type":"unused_extern","lint_level":"force-warn","unused_extern_names":["anyhow","argon2","base64","chrono","clap","libc","nix","rand","ring","serde","serde_json","tempfile","thiserror","tokio","tracing","tracing_subscriber","uuid"]}
