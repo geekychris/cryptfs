@@ -19,6 +19,12 @@ use crate::audit::AuditEvent;
 use crate::keyring;
 use crate::DaemonState;
 
+/// Format a timestamp as RFC 3339 for JSON responses.
+fn rfc3339(t: time::OffsetDateTime) -> String {
+    t.format(&time::format_description::well_known::Rfc3339)
+        .expect("RFC 3339 formatting of a UTC timestamp cannot fail")
+}
+
 /// API request types
 #[derive(Debug, Deserialize)]
 #[serde(tag = "command", rename_all = "snake_case")]
@@ -304,8 +310,8 @@ async fn handle_request(
                     "label": k.label,
                     "version": k.version,
                     "active": k.active,
-                    "created_at": k.created_at.to_rfc3339(),
-                    "rotated_at": k.rotated_at.map(|t| t.to_rfc3339()),
+                    "created_at": rfc3339(k.created_at),
+                    "rotated_at": k.rotated_at.map(rfc3339),
                 })
             }).collect();
             ApiResponse::ok(serde_json::json!({ "keys": keys }))
@@ -319,8 +325,8 @@ async fn handle_request(
                     "label": k.label,
                     "version": k.version,
                     "active": k.active,
-                    "created_at": k.created_at.to_rfc3339(),
-                    "rotated_at": k.rotated_at.map(|t| t.to_rfc3339()),
+                    "created_at": rfc3339(k.created_at),
+                    "rotated_at": k.rotated_at.map(rfc3339),
                 })),
                 None => ApiResponse::err(format!("Key not found: {}", key_id)),
             }
