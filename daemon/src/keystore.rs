@@ -10,10 +10,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use chrono::{DateTime, Utc};
 use ring::aead::{self, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 /// Size of AES-256 key in bytes
@@ -33,9 +33,11 @@ pub struct StoredKey {
     /// Human-readable label
     pub label: String,
     /// When the key was created
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     /// When the key was last rotated (if ever)
-    pub rotated_at: Option<DateTime<Utc>>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub rotated_at: Option<OffsetDateTime>,
     /// Key version (incremented on rotation)
     pub version: u32,
     /// Argon2id salt for KEK derivation (base64)
@@ -161,7 +163,7 @@ impl KeyStore {
         let stored = StoredKey {
             key_id: key_id.clone(),
             label: label.to_string(),
-            created_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
             rotated_at: None,
             version: 1,
             salt: base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &salt),
@@ -254,7 +256,7 @@ impl KeyStore {
             key_id: key_id.to_string(),
             label: stored.label,
             created_at: stored.created_at,
-            rotated_at: Some(Utc::now()),
+            rotated_at: Some(OffsetDateTime::now_utc()),
             version: stored.version + 1,
             salt: base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &salt),
             nonce: base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &nonce_bytes),
@@ -292,7 +294,7 @@ impl KeyStore {
         let stored = StoredKey {
             key_id: key_id.clone(),
             label: label.to_string(),
-            created_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
             rotated_at: None,
             version: 1,
             salt: base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &salt),
