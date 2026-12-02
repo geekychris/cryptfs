@@ -1,0 +1,1 @@
+/workspace/cryptfs/cli/target/release/cryptofs-admin: /workspace/cryptfs/cli/src/commands/audit.rs /workspace/cryptfs/cli/src/commands/key.rs /workspace/cryptfs/cli/src/commands/mod.rs /workspace/cryptfs/cli/src/commands/mount.rs /workspace/cryptfs/cli/src/commands/policy.rs /workspace/cryptfs/cli/src/commands/status.rs /workspace/cryptfs/cli/src/main.rs
