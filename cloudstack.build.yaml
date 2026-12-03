@@ -1,35 +1,52 @@
 # cloudstack.build.yaml -- headless Linux (arm64 + amd64) build for Jenkins pr-check
-# and `cws build run verify`.
+# and `cws build run verify`. Schema: cloud-stack docs/SDLC_WORKFLOWS.md
+# ("cloudstack.build.yaml"): commands is a map of single shell strings run from
+# the repo root with bash.
 #
-# Stack: Rust (two independent crates, daemon/ and cli/, no workspace) plus the
-# C crypto verification suite in tests/crypto_verify (gcc + libssl-dev only).
-stack: rust
+# cryptfs is C/Make (kernel module, tests) plus two Rust crates (daemon/, cli/,
+# no workspace), so it uses the generic stack.
+stack: generic
 
-setup:
-  # cargo/rustc come from the Rust stack image; libssl-dev + gcc are needed by
-  # tests/crypto_verify; pkg-config/make for the C suite.
-  - command -v cargo >/dev/null
-  - command -v gcc >/dev/null || (apt-get update && apt-get install -y build-essential)
-  - dpkg -s libssl-dev >/dev/null 2>&1 || (apt-get update && apt-get install -y libssl-dev)
-  - cargo fetch --locked --manifest-path daemon/Cargo.toml
-  - cargo fetch --locked --manifest-path cli/Cargo.toml
+commands:
+  # cargo is installed per-user via rustup if the image lacks it (no root needed).
+  # tests/crypto_verify needs gcc and libssl headers (libssl-dev).
+  setup: |
+    set -e
+    if ! command -v cargo >/dev/null 2>&1; then
+      [ -x "$HOME/.cargo/bin/cargo" ] || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+    fi
+    export PATH="$HOME/.cargo/bin:$PATH"
+    cargo fetch --locked --manifest-path daemon/Cargo.toml
+    cargo fetch --locked --manifest-path cli/Cargo.toml
 
-build:
-  - cargo build --locked --manifest-path daemon/Cargo.toml
-  - cargo build --locked --manifest-path cli/Cargo.toml
+  build: |
+    set -e
+    export PATH="$HOME/.cargo/bin:$PATH"
+    cargo build --locked --manifest-path daemon/Cargo.toml
+    cargo build --locked --manifest-path cli/Cargo.toml
+    make -C tests/crypto_verify
 
-test:
-  - cargo test --locked --manifest-path daemon/Cargo.toml
-  - cargo test --locked --manifest-path cli/Cargo.toml
-  - make -C tests/crypto_verify && ./tests/crypto_verify/crypto_verify
+  test: |
+    set -e
+    export PATH="$HOME/.cargo/bin:$PATH"
+    cargo test --locked --manifest-path daemon/Cargo.toml
+    cargo test --locked --manifest-path cli/Cargo.toml
+    make -C tests/crypto_verify
+    ./tests/crypto_verify/crypto_verify
 
-verify:
-  - bash tests/ci/test_build_file.sh
-  - cargo test --locked --manifest-path daemon/Cargo.toml
-  - cargo test --locked --manifest-path cli/Cargo.toml
-  - make -C tests/crypto_verify && ./tests/crypto_verify/crypto_verify
+  # What Jenkins pr-check runs: build file check + build + unit tests.
+  verify: |
+    set -e
+    export PATH="$HOME/.cargo/bin:$PATH"
+    bash tests/ci/test_build_file.sh
+    cargo build --locked --manifest-path daemon/Cargo.toml
+    cargo build --locked --manifest-path cli/Cargo.toml
+    cargo test --locked --manifest-path daemon/Cargo.toml
+    cargo test --locked --manifest-path cli/Cargo.toml
+    make -C tests/crypto_verify
+    ./tests/crypto_verify/crypto_verify
 
-# Deliberately NOT run here (cannot build/run on a plain Linux CI host):
+# Deliberately NOT run here (cannot build/run on a plain headless Linux CI host):
 #  - kernel/ (the cryptofs kernel module): needs kernel headers and root to load.
 #      Build on a Linux host with headers:  make kernel
 #      (macOS cannot build it; use `make vm-up` / `make vm-ssh` for the Vagrant VM.)
