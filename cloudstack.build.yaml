@@ -1,0 +1,40 @@
+# cloudstack.build.yaml -- headless Linux (arm64 + amd64) build for Jenkins pr-check
+# and `cws build run verify`.
+#
+# Stack: Rust (two independent crates, daemon/ and cli/, no workspace) plus the
+# C crypto verification suite in tests/crypto_verify (gcc + libssl-dev only).
+stack: rust
+
+setup:
+  # cargo/rustc come from the Rust stack image; libssl-dev + gcc are needed by
+  # tests/crypto_verify; pkg-config/make for the C suite.
+  - command -v cargo >/dev/null
+  - command -v gcc >/dev/null || (apt-get update && apt-get install -y build-essential)
+  - dpkg -s libssl-dev >/dev/null 2>&1 || (apt-get update && apt-get install -y libssl-dev)
+  - cargo fetch --locked --manifest-path daemon/Cargo.toml
+  - cargo fetch --locked --manifest-path cli/Cargo.toml
+
+build:
+  - cargo build --locked --manifest-path daemon/Cargo.toml
+  - cargo build --locked --manifest-path cli/Cargo.toml
+
+test:
+  - cargo test --locked --manifest-path daemon/Cargo.toml
+  - cargo test --locked --manifest-path cli/Cargo.toml
+  - make -C tests/crypto_verify && ./tests/crypto_verify/crypto_verify
+
+verify:
+  - bash tests/ci/test_build_file.sh
+  - cargo test --locked --manifest-path daemon/Cargo.toml
+  - cargo test --locked --manifest-path cli/Cargo.toml
+  - make -C tests/crypto_verify && ./tests/crypto_verify/crypto_verify
+
+# Deliberately NOT run here (cannot build/run on a plain Linux CI host):
+#  - kernel/ (the cryptofs kernel module): needs kernel headers and root to load.
+#      Build on a Linux host with headers:  make kernel
+#      (macOS cannot build it; use `make vm-up` / `make vm-ssh` for the Vagrant VM.)
+#  - tests/integration/*.sh, build_and_test.sh: need the module mounted, root, or docker.
+#      Run with `make full-test` in the VM.
+#  - tests/fuzz (libFuzzer): needs clang; run `make fuzz-replay` (covered by
+#      .github/workflows/fuzz.yml).
+#  - docker/ compose targets (`make test-crypto`, `make demo`): need docker.
