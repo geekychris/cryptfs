@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use anyhow::{Context, Result};
-use chrono::Utc;
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 
 /// Maximum events kept in the in-memory ring buffer
 const MAX_MEMORY_EVENTS: usize = 1000;
@@ -29,7 +29,9 @@ pub struct AuditEvent {
 impl AuditEvent {
     fn new(event_type: &str, key_id: Option<&str>, details: &str) -> Self {
         Self {
-            timestamp: Utc::now().to_rfc3339(),
+            timestamp: OffsetDateTime::now_utc()
+                .format(&time::format_description::well_known::Rfc3339)
+                .expect("RFC 3339 formatting of a UTC timestamp cannot fail"),
             event_type: event_type.to_string(),
             key_id: key_id.map(|s| s.to_string()),
             details: details.to_string(),
