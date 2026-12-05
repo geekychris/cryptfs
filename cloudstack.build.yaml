@@ -4,8 +4,8 @@
 # the repo root with bash.
 #
 # cryptfs is C/Make (kernel module, tests) plus two Rust crates (daemon/, cli/,
-# no workspace), so it uses the generic stack.
-stack: generic
+# no workspace). rust-cargo gives the workspace Rust (the setup step keeps a rustup fallback).
+stack: rust-cargo
 
 commands:
   # cargo is installed per-user via rustup if the image lacks it (no root needed).
