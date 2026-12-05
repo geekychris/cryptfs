@@ -897,12 +897,21 @@ int main(int argc, char **argv)
     printf("  Encrypted dir:  %s\n", g_enc);
 
     /* Generate master key */
-    RAND_bytes(g_master, KEY_SZ);
+    if (RAND_bytes(g_master, KEY_SZ) != 1) {
+        fprintf(stderr, "RAND_bytes failed; cannot generate demo key\n");
+        return 1;
+    }
     {
         char kp[512]; snprintf(kp, sizeof kp, "%s/.master_key", g_enc);
-        int kfd = open(kp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-        FILE *fp = kfd >= 0 ? fdopen(kfd, "wb") : NULL;
-        if (fp) { fwrite(g_master, 1, KEY_SZ, fp); fclose(fp); }
+        unlink(kp);
+        int kfd = open(kp, O_WRONLY | O_CREAT | O_EXCL, 0600);
+        if (kfd < 0) { perror("open master key file"); return 1; }
+        FILE *fp = fdopen(kfd, "wb");
+        if (!fp) { perror("fdopen"); close(kfd); return 1; }
+        if (fwrite(g_master, 1, KEY_SZ, fp) != KEY_SZ || fclose(fp) != 0) {
+            fprintf(stderr, "failed to save demo key\n");
+            return 1;
+        }
     }
     printf("  Master key:     saved to %s/.master_key\n", g_enc);
 
