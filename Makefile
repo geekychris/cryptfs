@@ -129,7 +129,8 @@ DEMO_PT  := $(CURDIR)/demo_plaintext
 
 demo:
 	@mkdir -p $(DEMO_ENC) $(DEMO_PT)
-	@rm -rf $(DEMO_ENC)/* $(DEMO_PT)/*
+	@find $(DEMO_ENC) -mindepth 1 ! -name .gitkeep -delete
+	@rm -rf $(DEMO_PT)/*
 	DEMO_ENCRYPTED=$(DEMO_ENC) DEMO_PLAINTEXT=$(DEMO_PT) \
 	  docker compose -f docker/docker-compose.yml build cryptofs-demo
 	DEMO_ENCRYPTED=$(DEMO_ENC) DEMO_PLAINTEXT=$(DEMO_PT) \

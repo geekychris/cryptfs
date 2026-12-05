@@ -25,6 +25,8 @@
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
 #include <openssl/rand.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -898,7 +900,8 @@ int main(int argc, char **argv)
     RAND_bytes(g_master, KEY_SZ);
     {
         char kp[512]; snprintf(kp, sizeof kp, "%s/.master_key", g_enc);
-        FILE *fp = fopen(kp, "wb");
+        int kfd = open(kp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        FILE *fp = kfd >= 0 ? fdopen(kfd, "wb") : NULL;
         if (fp) { fwrite(g_master, 1, KEY_SZ, fp); fclose(fp); }
     }
     printf("  Master key:     saved to %s/.master_key\n", g_enc);
